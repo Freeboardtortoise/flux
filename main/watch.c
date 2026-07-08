@@ -19,16 +19,21 @@
 #include "freertos/task.h"
 
 
-#include "encoder.h"
+#include "wifi.h"
 
 
-#define SDA 6
-#define SCL 5
+
+#define SDA 0
+#define SCL 1
 
 // Encoder pins
-#define ENC_A GPIO_NUM_0
-#define ENC_B GPIO_NUM_1
-#define ENC_BUTTON GPIO_NUM_2
+#define BUTTON_1 GPIO_NUM_6
+#define BUTTON_2 GPIO_NUM_7
+#define BUTTON_ENTER GPIO_NUM_8
+
+
+#define WIFI_SSD "wifi ssid"
+#define WIFI_PASSWORD "wifi password"
 
 int32_t choice(void *dev,
                const char *name,
@@ -40,10 +45,9 @@ int32_t choice(void *dev,
 
   int32_t currentChoice = 0;
   ssd1306_clear_screen(dev, false);
-  int32_t last_pos = encoder_get_position();
+  int delta;
   
   while (1 == 1) { // forever loop
-    printf("Value = %ld\n", last_pos);
     vTaskDelay(50 / portTICK_PERIOD_MS);
     // display the options
     for (int32_t option = 0; option < optionsLen; option++) {
@@ -56,8 +60,13 @@ int32_t choice(void *dev,
       }
     }
     //menue button checks
-    int pos = encoder_get_position();
-    int delta = (last_pos - pos) / 2;
+    if (gpio_get_level(BUTTON_1) == 0) {
+      delta = 1;
+    } else if (gpio_get_level(BUTTON_2) == 0) {
+      delta = -1;
+    } else {
+      delta = 0;
+    }
 
     currentChoice = (currentChoice + delta) % optionsLen;
     
@@ -65,10 +74,9 @@ int32_t choice(void *dev,
       currentChoice += optionsLen;
     }
     
-    if (gpio_get_level(click) == 0) {
+    if (gpio_get_level(BUTTON_ENTER) == 0) {
       return currentChoice;
     }
-    last_pos = encoder_get_position();
   }
   return 0;
 }
@@ -84,15 +92,23 @@ time_t time_picker(SSD1306_t *dev, int click_gpio) {
   int field = 0; // 0=hour, 1=minute, 2=second
 
   ssd1306_clear_screen(dev, false);
-
-  int32_t last_pos = encoder_get_position();
+  int delta;
 
   while (1) {
 
     // -------- encoder handling --------
-    int32_t pos = encoder_get_position();
-    int32_t delta = (pos - last_pos) / 2;
-    last_pos = pos;
+    // working out the delta as the rest of the function wants
+    if (gpio_get_level(BUTTON_1) == 0) {
+      delta = 1;
+    }
+    else if (gpio_get_level(BUTTON_2) == 0) {
+      delta = -1;
+    }
+    else {
+      delta = 0;
+    }
+
+
 
     if (delta != 0) {
 
@@ -116,7 +132,7 @@ time_t time_picker(SSD1306_t *dev, int click_gpio) {
     }
 
     // -------- button handling --------
-    if (gpio_get_level(click_gpio) == 0) {
+    if (gpio_get_level(BUTTON_ENTER) == 0) {
       vTaskDelay(200 / portTICK_PERIOD_MS); // debounce
 
       field++;
@@ -154,5 +170,26 @@ time_t time_picker(SSD1306_t *dev, int click_gpio) {
 
 void app_main(void)
 {
+  gpio_set_direction(BUTTON_1, GPIO_MODE_INPUT);
+  gpio_set_pull_mode(BUTTON_1, GPIO_PULLUP_ONLY);
+  gpio_set_direction(BUTTON_2, GPIO_MODE_INPUT);
+  gpio_set_pull_mode(BUTTON_2, GPIO_PULLUP_ONLY);
+  gpio_set_direction(BUTTON_ENTER, GPIO_MODE_INPUT);
+  gpio_set_pull_mode(BUTTON_ENTER, GPIO_PULLUP_ONLY);
+
+  SSD1306_t dev;
+  i2c_master_init(&dev, SCL, SDA, CONFIG_RESET_GPIO);
+  ssd1306_init(&dev, 128, 64);
+  ssd1306_clear_screen(&dev, false);
+  ssd1306_contrast(&dev, 0xff);
+  ssd1306_display_text(&dev, 0, "Hello :)... tortoise", 20, false);
+  vTaskDelay(3000 / portTICK_PERIOD_MS);
+  time_t selected_time = time_picker(&dev, 2);
+
+  esp_err_t wifi_object = wifi_init();
+  esp_err_t wifi_error = wifi_connect(WIFI_SSD, WIFI_PASSWORD);
+  if (wifi_error == ESP_ERR_WIFI_NOT_CONNECT) {
+    printf("error connecting to the wi-fi");
+  }
 
 }
