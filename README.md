@@ -1,13 +1,25 @@
 # Flux
-Flux is a futeristic rather unconventional watch idea using an esp32c3 and a 128x64 oled
-notable features include:
-- Batterry managment
+
+Flux is a futuristic, rather unconventional watch idea using an ESP32-C3 and a 128x64 OLED.
+
+Notable features include:
+- Battery management
 - Wi-Fi connectivity for time sync
-- Oled interface
+- OLED interface
 - Battery saving
-- USBC charging
+- USB-C charging
 - TPU and PETG casing
 - The lack of an app
-- Configurations of all things on the watch
+- Configuration of all watch settings
 
-writin in esp-idf and C
+Written in ESP-IDF and C
+
+## Philosophy
+
+A watch should not have to be configured on a cellphone more than necessary.
+
+## Status
+
+[] Firmware  
+[] Design  
+[] Assembly
