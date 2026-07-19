@@ -34,6 +34,7 @@
 
 #define WIFI_SSD "wifi ssid"
 #define WIFI_PASSWORD "wifi password"
+#define MAX_PASSWORD_LENGTH 64
 
 int32_t choice(void *dev,
                const char *name,
@@ -168,6 +169,82 @@ time_t time_picker(SSD1306_t *dev, int click_gpio) {
   return t;
 }
 
+char * text_input(SSD1306_t *dev, const char *name) {
+  char title[16];
+strncpy(title, name + strlen(name) - 15, 15);
+title[15] = '\0';
+  static char current [MAX_PASSWORD_LENGTH];
+  current[0] = '\0';
+  int current_indent = 0;
+  int current_char = 0;
+  char wifi_chars[94] = {
+    'A','B','C','D','E','F','G','H','I','J','K','L','M',
+    'N','O','P','Q','R','S','T','U','V','W','X','Y','Z',
+
+    'a','b','c','d','e','f','g','h','i','j','k','l','m',
+    'n','o','p','q','r','s','t','u','v','w','x','y','z',
+
+    '0','1','2','3','4','5','6','7','8','9',
+
+    '!','"','#','$','%','&','\'','(',')','*','+',',','-',
+    '.','/',':',';','<','=','>','?','@','[','\\',']','^',
+    '_','`','{','|','}','~'
+  };
+  int delta;
+  int total_chars = 94;
+  while (1==1) {
+    //ssd1306_clear_screen(dev, false);
+    ssd1306_display_text(dev, 0, title, 20, true);
+    
+    // getting the input from the user into a variable
+    if (gpio_get_level(BUTTON_1) == 0) {
+      delta = 1;
+    } else if (gpio_get_level(BUTTON_2) == 0) {
+      delta = -1;
+    } else {
+      delta = 0;
+    }
+
+    // changing the current char variable
+    current_char+= delta;
+
+    // displaying
+    
+    char text[2] = { wifi_chars[current_char], '\0' };
+    ssd1306_display_text(dev, 3, current, 15, false);
+
+    ssd1306_display_text(dev, 2, text, 1, true);
+
+    if (gpio_get_level(BUTTON_ENTER) == 0) {
+      current_indent++;
+      if (current_indent == MAX_PASSWORD_LENGTH){
+        return current;
+      }
+      size_t len = strlen(current);
+
+      if (len < MAX_PASSWORD_LENGTH - 1) {
+          current[len] = wifi_chars[current_char];
+          current[len + 1] = '\0';
+      }
+
+    }
+    vTaskDelay(50 / portTICK_PERIOD_MS);
+
+  }
+  return current;
+}
+
+    
+    
+
+    
+
+
+
+
+
+
+
 void app_main(void)
 {
   gpio_set_direction(BUTTON_1, GPIO_MODE_INPUT);
@@ -185,6 +262,7 @@ void app_main(void)
   ssd1306_display_text(&dev, 0, "Hello :)... tortoise", 20, false);
   vTaskDelay(3000 / portTICK_PERIOD_MS);
   time_t selected_time = time_picker(&dev, 2);
+  char *output = text_input(&dev, "testing");
 
   esp_err_t wifi_object = wifi_init();
   esp_err_t wifi_error = wifi_connect(WIFI_SSD, WIFI_PASSWORD);
